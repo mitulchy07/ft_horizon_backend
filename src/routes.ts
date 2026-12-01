@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 import {
   get42Student,
@@ -7,9 +6,14 @@ import {
 
 const router = Router();
 
-function validLogin(login: string): boolean {
-  return /^[a-zA-Z0-9_-]{1,50}$/.test(login);
-}
+router.param("login", (_req, res, next, login: string) => {
+  if (!/^[a-zA-Z0-9_-]{1,50}$/.test(login)) {
+    res.status(400).json({ error: "Invalid login" });
+    return;
+  }
+
+  next();
+});
 
 // Begin routes
 router.get("/", (_req, res) => {
@@ -30,14 +34,7 @@ router.get("/health", (_req, res) => {
 // Get student profile
 router.get("/students/:login", async (req, res) => {
   try {
-    const login = String(req.params.login);
-
-    if (!validLogin(login)) {
-      res.status(400).json({ error: "Invalid login" });
-      return;
-    }
-
-    const student = await get42Student(login);
+    const student = await get42Student(req.params.login);
 
     const mainCursus = student.cursus_users?.find(
       cursus => cursus.cursus_id === 21
@@ -67,7 +64,6 @@ router.get("/students/:login", async (req, res) => {
         end_at: c.end_at
       }))
     });
-
   } catch (error) {
     console.error(error);
     res.status(502).json({
@@ -79,14 +75,7 @@ router.get("/students/:login", async (req, res) => {
 // Get all project attempts
 router.get("/students/:login/projects", async (req, res) => {
   try {
-    const login = String(req.params.login);
-
-    if (!validLogin(login)) {
-      res.status(400).json({ error: "Invalid login" });
-      return;
-    }
-
-    const student = await get42Student(login);
+    const student = await get42Student(req.params.login);
     const projects = await get42StudentProjects(student.id);
 
     res.json({
@@ -105,7 +94,6 @@ router.get("/students/:login/projects", async (req, res) => {
         cursus_ids: project.cursus_ids
       }))
     });
-
   } catch (error) {
     console.error(error);
     res.status(502).json({
