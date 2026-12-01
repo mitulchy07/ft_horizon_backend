@@ -1,19 +1,29 @@
 
 const API_URL = "https://api.intra.42.fr";
 
-type TokenResponse = {
-  access_token: string;
-  expires_in: number;
-};
+const REQUEST_TIMEOUT_MS = 10_000;
 
-let cachedToken = "";
-let expiresAt = 0;
+export function fetch42(path: string, options?: RequestInit): Promise<Response> {
+  return fetch(`${API_URL}${path}`, {
+    ...options,
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+  });
+}
 
-async function getAccessToken(): Promise<string> {
-  if (cachedToken && Date.now() < expiresAt) {
-    return cachedToken;
+let cachedToken: { value: string; expiresAt: number } | undefined;
+let pendingToken: Promise<string> | undefined;
+
+function getAccessToken(): Promise<string> {
+  if (cachedToken && Date.now() < cachedToken.expiresAt) {
+    return Promise.resolve(cachedToken.value);
   }
 
+  return pendingToken ??= requestAccessToken().finally(() => {
+    pendingToken = undefined;
+  });
+}
+
+async function requestAccessToken(): Promise<string> {
   const clientId = process.env.INTRA42_CLIENT_ID;
   const clientSecret = process.env.INTRA42_CLIENT_SECRET;
 
@@ -21,7 +31,7 @@ async function getAccessToken(): Promise<string> {
     throw new Error("Missing 42 API credentials");
   }
 
-  const response = await fetch(`${API_URL}/oauth/token`, {
+  const response = await fetch42("/oauth/token", {
     method: "POST",
     headers: {
       "Content-Type": "application/x-www-form-urlencoded"
@@ -37,19 +47,29 @@ async function getAccessToken(): Promise<string> {
     throw new Error(`42 OAuth error: ${response.status}`);
   }
 
-  const data = await response.json() as TokenResponse;
+  const data = await response.json() as {
+    access_token?: unknown;
+    expires_in?: unknown;
+  } | null;
 
-  cachedToken = data.access_token;
-  expiresAt = Date.now() +
-    Math.max(0, data.expires_in - 60) * 1000;
+  if (typeof data?.access_token !== "string" || !data.access_token ||
+      typeof data.expires_in !== "number" || !Number.isFinite(data.expires_in) ||
+      data.expires_in <= 0) {
+    throw new Error("Invalid 42 client credentials token response");
+  }
 
-  return cachedToken;
+  cachedToken = {
+    value: data.access_token,
+    expiresAt: Date.now() + Math.max(0, data.expires_in - 60) * 1000
+  };
+
+  return cachedToken.value;
 }
 
 async function intra42Get<T>(path: string): Promise<T> {
   const token = await getAccessToken();
 
-  const response = await fetch(`${API_URL}${path}`, {
+  const response = await fetch42(path, {
     headers: {
       Authorization: `Bearer ${token}`
     }
@@ -62,7 +82,7 @@ async function intra42Get<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export type Student42 = {
+type Student42 = {
   id: number;
   login: string;
   first_name: string;
@@ -77,7 +97,6 @@ export type Student42 = {
     country?: string;
   }>;
   cursus_users?: Array<{
-    id: number;
     grade: string | null;
     level: number;
     begin_at: string | null;
@@ -90,12 +109,11 @@ export type Student42 = {
     }>;
     cursus?: {
       name: string;
-      slug: string;
     };
   }>;
 };
 
-export type Project42 = {
+type Project42 = {
   id: number;
   status: string;
   final_mark: number | null;

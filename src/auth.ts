@@ -1,16 +1,25 @@
-
 import { Router } from "express";
 import { randomBytes } from "node:crypto";
+import { fetch42 } from "./intra42";
 
 const router = Router();
-const API_URL = "https://api.intra.42.fr";
+const AUTHORIZE_URL = "https://api.intra.42.fr/oauth/authorize";
+
+function oauthConfig() {
+  const clientId = process.env.INTRA42_CLIENT_ID;
+  const clientSecret = process.env.INTRA42_CLIENT_SECRET;
+  const redirectUri = process.env.INTRA42_REDIRECT_URI;
+
+  if (clientId && clientSecret && redirectUri) {
+    return { clientId, clientSecret, redirectUri };
+  }
+}
 
 // Start login with 42
 router.get("/42", (req, res, next) => {
-  const clientId = process.env.INTRA42_CLIENT_ID;
-  const redirectUri = process.env.INTRA42_REDIRECT_URI;
+  const config = oauthConfig();
 
-  if (!clientId || !redirectUri) {
+  if (!config) {
     res.status(500).json({
       error: "OAuth configuration is missing"
     });
@@ -21,8 +30,8 @@ router.get("/42", (req, res, next) => {
   req.session.oauthState = state;
 
   const params = new URLSearchParams({
-    client_id: clientId,
-    redirect_uri: redirectUri,
+    client_id: config.clientId,
+    redirect_uri: config.redirectUri,
     response_type: "code",
     scope: "public",
     state
@@ -31,7 +40,7 @@ router.get("/42", (req, res, next) => {
   req.session.save(error => {
     if (error) return next(error);
 
-    res.redirect(`${API_URL}/oauth/authorize?${params}`);
+    res.redirect(`${AUTHORIZE_URL}?${params}`);
   });
 });
 
@@ -39,38 +48,44 @@ router.get("/42", (req, res, next) => {
 router.get("/42/callback", async (req, res, next) => {
   const { code, state, error: oauthError } = req.query;
 
-  if (typeof oauthError === "string") {
-    res.status(400).json({
-      error: "42 authorization was not completed"
-    });
-    return;
-  }
-
-  if (
-    typeof code !== "string" ||
-    typeof state !== "string" ||
-    !req.session.oauthState ||
-    state !== req.session.oauthState
-  ) {
-    res.status(400).json({
-      error: "Invalid OAuth callback"
-    });
+  if (typeof state !== "string" || state !== req.session.oauthState) {
+    res.status(400).json({ error: "Invalid OAuth callback" });
     return;
   }
 
   delete req.session.oauthState;
+  await new Promise<void>((resolve, reject) => {
+    req.session.save(error => error ? reject(error) : resolve());
+  });
 
+  if (typeof oauthError === "string") {
+    res.status(400).json({ error: "42 authorization was not completed" });
+    return;
+  }
+
+  if (typeof code !== "string" || !code) {
+    res.status(400).json({ error: "Invalid OAuth callback" });
+    return;
+  }
+
+  const config = oauthConfig();
+  if (!config) {
+    res.status(500).json({ error: "OAuth configuration is missing" });
+    return;
+  }
+
+  let user: { id: number; login: string; name: string };
   try {
-    const tokenResponse = await fetch(`${API_URL}/oauth/token`, {
+    const tokenResponse = await fetch42("/oauth/token", {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded"
       },
       body: new URLSearchParams({
         grant_type: "authorization_code",
-        client_id: process.env.INTRA42_CLIENT_ID!,
-        client_secret: process.env.INTRA42_CLIENT_SECRET!,
-        redirect_uri: process.env.INTRA42_REDIRECT_URI!,
+        client_id: config.clientId,
+        client_secret: config.clientSecret,
+        redirect_uri: config.redirectUri,
         code
       })
     });
@@ -80,10 +95,13 @@ router.get("/42/callback", async (req, res, next) => {
     }
 
     const token = await tokenResponse.json() as {
-      access_token: string;
-    };
+      access_token?: unknown;
+    } | null;
+    if (typeof token?.access_token !== "string" || !token.access_token) {
+      throw new Error("Invalid 42 OAuth access token");
+    }
 
-    const userResponse = await fetch(`${API_URL}/v2/me`, {
+    const userResponse = await fetch42("/v2/me", {
       headers: {
         Authorization: `Bearer ${token.access_token}`
       }
@@ -93,30 +111,34 @@ router.get("/42/callback", async (req, res, next) => {
       throw new Error(`42 profile: ${userResponse.status}`);
     }
 
-    const user = await userResponse.json() as {
-      id: number;
-      login: string;
-      displayname: string;
-    };
+    const profile = await userResponse.json() as {
+      id?: unknown;
+      login?: unknown;
+      displayname?: unknown;
+    } | null;
+    if (typeof profile?.id !== "number" || !Number.isSafeInteger(profile.id) ||
+        typeof profile.login !== "string" || !profile.login ||
+        typeof profile.displayname !== "string") {
+      throw new Error("Invalid 42 OAuth profile");
+    }
 
-    req.session.regenerate(error => {
+    user = { id: profile.id, login: profile.login, name: profile.displayname };
+  } catch (error) {
+    console.error(error);
+    res.status(502).json({ error: "Failed to authenticate with 42" });
+    return;
+  }
+
+  req.session.regenerate(error => {
+    if (error) return next(error);
+
+    req.session.user = user;
+    req.session.save(error => {
       if (error) return next(error);
 
-      req.session.user = {
-        id: user.id,
-        login: user.login,
-        name: user.displayname
-      };
-
-      req.session.save(error => {
-        if (error) return next(error);
-
-        res.redirect("/api/auth/me");
-      });
+      res.redirect("/api/auth/me");
     });
-  } catch (error) {
-    next(error);
-  }
+  });
 });
 
 // Current authenticated student
@@ -133,10 +155,11 @@ router.get("/me", (req, res) => {
 
 // Logout
 router.post("/logout", (req, res, next) => {
+  const { secure, sameSite, httpOnly, path } = req.session.cookie;
   req.session.destroy(error => {
     if (error) return next(error);
 
-    res.clearCookie("connect.sid");
+    res.clearCookie("connect.sid", { secure: secure === true, sameSite, httpOnly, path });
 
     res.json({
       message: "Successfully logged out"
