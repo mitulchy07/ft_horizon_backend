@@ -31,7 +31,7 @@ npm -v
 2. Install the dependencies:
 
    ```bash
-   npm install
+   npm ci
    ```
 
 3. Get the **`.env`** file from the designated private channel on our Discord server. Save it in the **backend root**, next to `package.json` (not in `src/`). Do **not** commit or repost it.
@@ -45,7 +45,7 @@ npm -v
    INTRA42_CLIENT_SECRET=<provided privately>
    ```
 
-   If the OAuth login feature is present in your branch, it also uses:
+   OAuth login uses the redirect URI below. The server requires `SESSION_SECRET` at startup.
 
    ```dotenv
    INTRA42_REDIRECT_URI=http://localhost:3000/api/auth/42/callback
@@ -91,7 +91,7 @@ The profile endpoint can include `id`, `login`, `name`, `image`, `campus`, `stat
 
 **Profile image:** The `image` value is a URL. For example, retrieve the profile JSON and use `student.image` as the `src` in a frontend `<img>` element. A separate image endpoint is not required.
 
-### OAuth endpoints (only if `src/auth.ts` is implemented and mounted)
+### OAuth endpoints
 
 | Method | Path | Description |
 |---|---|---|
@@ -102,10 +102,10 @@ The profile endpoint can include `id`, `login`, `name`, `image`, `campus`, `stat
 
 OAuth uses browser redirects and cookies. Start the flow from `/api/auth/42` in a browser; do not confuse it with the server-to-server credentials used to read public 42 data.
 
-### Interactive API documentation (only if Swagger is configured)
+### Interactive API documentation
 
-- Local: `http://localhost:3000/apidocumentation`
-- Intended production URL: `https://42horizon.fr/apidocumentation`
+- Local: `http://localhost:3000/api/docs`
+- Intended production URL: `https://42horizon.fr/api/docs`
 
 The production URL only works after the deployment teammate configures HTTPS and reverse-proxy routing. Swagger lists **documented** endpoints; it does not automatically discover every Express route.
 
@@ -122,18 +122,10 @@ For session-protected requests, authenticate first and retain the relevant sessi
 
 ```bash
 npm run dev     # Start development server
-npm run check   # Type-check without emitting files, if configured
-npm run build   # Compile TypeScript, if configured
-npm start       # Run compiled server, if configured
+npm run check   # Type-check without emitting files
+npm run build   # Compile TypeScript
+npm start       # Run compiled server
 ```
-
-If `npm run check` reports `Missing script: "check"`, add the script to `package.json`:
-
-```bash
-npm pkg set 'scripts.check=tsc --noEmit'
-```
-
-Run `npm run` to view the scripts actually available in your checkout.
 
 ## Troubleshooting
 
@@ -149,14 +141,14 @@ Run `npm run` to view the scripts actually available in your checkout.
 
 The backend team handles API integration, authentication, routes, and application data logic. A separate teammate handles Docker, CI/CD, and deployment. Coordinate configuration and ports with that teammate, but local backend development does not require Docker.
 
-Only retrieve and expose 42 data necessary for the application. **Do not publish private contact fields or imported profiles automatically.** The server's 42 API client credentials are not student login credentials. Before deploying, replace development-only session storage and cookie settings with production-safe equivalents and restrict interactive API documentation where appropriate.
+Only retrieve and expose 42 data necessary for the application. **Do not publish private contact fields or imported profiles automatically.** The server's 42 API client credentials are not student login credentials. Production mode requires HTTPS for session cookies. Set `TRUST_PROXY=1` when the app is reachable only through one trusted reverse proxy that sets the forwarded protocol. Sessions currently live in process memory and are lost on restart.
 
 ## Current status
 
 - [x] Express REST API foundation
 - [x] 42 client-credentials integration for student profile lookup
 - [x] Student profile route
-- [x] Student project-history route (verify in your checkout)
+- [x] Student project-history route
 - [ ] Confirm browser OAuth login works end-to-end
 - [ ] Database and portfolio persistence
 - [ ] Team/project showcase and publication workflows

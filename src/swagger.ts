@@ -19,17 +19,6 @@ export function setupSwagger(app: Express) {
       description: "Backend API documentation for 42 Horizon"
     },
 
-    servers: [
-      {
-        url: "http://localhost:3000",
-        description: "Local Development"
-      },
-      {
-        url: "https://42horizon.fr",
-        description: "Production"
-      }
-    ],
-
     tags: [
       { name: "System" },
       { name: "Students" },
@@ -123,7 +112,8 @@ export function setupSwagger(app: Express) {
           ],
           responses: {
             302: { description: "Authentication successful" },
-            400: { description: "Invalid OAuth callback" },
+            400: { description: "Invalid OAuth callback or authorization denied" },
+            500: { description: "OAuth configuration or session error" },
             502: { description: "42 API error" }
           }
         }
