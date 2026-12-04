@@ -21,6 +21,7 @@ export function setupSwagger(app: Express) {
 
     tags: [
       { name: "System" },
+      { name: "Campuses" },
       { name: "Students" },
       { name: "Authentication" }
     ],
@@ -42,6 +43,43 @@ export function setupSwagger(app: Express) {
           summary: "Health check",
           responses: {
             200: { description: "Backend healthy" }
+          }
+        }
+      },
+
+      "/api/campuses": {
+        get: {
+          tags: ["Campuses"],
+          summary: "List 42 campuses",
+          responses: {
+            200: {
+              description: "Campuses retrieved",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    required: ["total", "campuses"],
+                    properties: {
+                      total: { type: "integer", minimum: 0 },
+                      campuses: {
+                        type: "array",
+                        items: {
+                          type: "object",
+                          required: ["id", "name", "city", "country"],
+                          properties: {
+                            id: { type: "integer" },
+                            name: { type: "string" },
+                            city: { type: "string", nullable: true },
+                            country: { type: "string", nullable: true }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            502: { description: "42 API error" }
           }
         }
       },

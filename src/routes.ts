@@ -1,5 +1,6 @@
 import { Router } from "express";
 import {
+  get42Campuses,
   get42Student,
   get42StudentProjects
 } from "./intra42";
@@ -29,6 +30,25 @@ router.get("/health", (_req, res) => {
     status: "ok",
     application: "42 Horizon"
   });
+});
+
+router.get("/campuses", async (_req, res) => {
+  try {
+    const campuses = await get42Campuses();
+
+    res.json({
+      total: campuses.length,
+      campuses: campuses.map(campus => ({
+        id: campus.id,
+        name: campus.name,
+        city: campus.city ?? null,
+        country: campus.country ?? null
+      }))
+    });
+  } catch (error) {
+    console.error(error);
+    res.status(502).json({ error: "Failed to retrieve campuses" });
+  }
 });
 
 // Get student profile

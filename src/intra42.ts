@@ -134,8 +134,15 @@ export async function get42Student(login: string) {
   );
 }
 
-export async function get42StudentProjects(userId: number) {
-  const allProjects: Project42[] = [];
+type Campus42 = {
+  id: number;
+  name: string;
+  city?: string | null;
+  country?: string | null;
+};
+
+async function get42Pages<T>(path: string) {
+  const items: T[] = [];
   const pageSize = 100;
 
   for (let page = 1; ; page++) {
@@ -144,16 +151,22 @@ export async function get42StudentProjects(userId: number) {
       "page[number]": String(page)
     });
 
-    const projects = await intra42Get<Project42[]>(
-      `/v2/users/${userId}/projects_users?${params}`
-    );
+    const pageItems = await intra42Get<T[]>(`${path}?${params}`);
 
-    allProjects.push(...projects);
+    items.push(...pageItems);
 
-    if (projects.length < pageSize) {
+    if (pageItems.length < pageSize) {
       break;
     }
   }
 
-  return allProjects;
+  return items;
+}
+
+export async function get42StudentProjects(userId: number) {
+  return get42Pages<Project42>(`/v2/users/${userId}/projects_users`);
+}
+
+export async function get42Campuses() {
+  return get42Pages<Campus42>("/v2/campus");
 }
