@@ -136,13 +136,15 @@ router.get("/42/callback", async (req, res, next) => {
     req.session.save(error => {
       if (error) return next(error);
 
-      res.redirect("/api/auth/me");
+      const returnUrl: string | undefined = req.app.get("oauth return URL");
+      res.redirect(returnUrl ?? "/api/auth/me");
     });
   });
 });
 
 // Current authenticated student
 router.get("/me", (req, res) => {
+  res.set("Cache-Control", "no-store");
   if (!req.session.user) {
     res.status(401).json({
       error: "Not authenticated"
@@ -155,6 +157,13 @@ router.get("/me", (req, res) => {
 
 // Logout
 router.post("/logout", (req, res, next) => {
+  const origin = req.get("Origin");
+  if (origin && origin !== req.app.get("frontend origin")) {
+    res.status(403).json({ error: "Origin is not allowed" });
+    return;
+  }
+
+  res.set("Cache-Control", "no-store");
   const { secure, sameSite, httpOnly, path } = req.session.cookie;
   req.session.destroy(error => {
     if (error) return next(error);

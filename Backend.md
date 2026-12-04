@@ -102,6 +102,18 @@ The profile endpoint can include `id`, `login`, `name`, `image`, `campus`, `stat
 
 OAuth uses browser redirects and cookies. Start the flow from `/api/auth/42` in a browser; do not confuse it with the server-to-server credentials used to read public 42 data.
 
+Set `FRONTEND_URL` to the exact frontend origin, without a trailing slash.
+A successful OAuth callback returns the browser to `/#dashboard` on that
+origin. With no explicit `FRONTEND_URL`, the callback retains the
+`/api/auth/me` response for direct API use.
+
+Use HTTPS for both the production frontend and API. Serve them from the
+same origin or from HTTPS subdomains of the same registrable domain so the
+browser can send the `SameSite=Lax` session cookie on API requests. CORS
+alone does not make sessions work across unrelated sites. Set
+`VITE_API_ORIGIN` to the HTTPS API origin when building the frontend.
+
+
 ### Interactive API documentation
 
 - Local: `http://localhost:3000/api/docs`

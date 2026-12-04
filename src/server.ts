@@ -15,8 +15,22 @@ if (!SESSION_SECRET) {
   throw new Error("SESSION_SECRET is missing");
 }
 
+const configuredFrontend = process.env.FRONTEND_URL;
+const frontendOrigin = configuredFrontend || "http://localhost:5173";
+
+if (configuredFrontend) {
+  const url = new URL(configuredFrontend);
+  const localDevelopment = process.env.NODE_ENV !== "production" &&
+    url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  if (configuredFrontend !== url.origin || (url.protocol !== "https:" && !localDevelopment)) {
+    throw new Error("FRONTEND_URL must be an HTTPS origin without a trailing slash");
+  }
+  app.set("oauth return URL", new URL("/#dashboard", url).href);
+}
+
+app.set("frontend origin", frontendOrigin);
 app.use(cors({
-  origin: process.env.FRONTEND_URL || "http://localhost:5173",
+  origin: frontendOrigin,
   credentials: true
 }));
 
