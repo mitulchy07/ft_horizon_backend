@@ -76,5 +76,22 @@
   "demoJourneyDescription": "المحطّات التي شكّلت مسار كاميل.",
   "demoJournalLabel": "المجلّة · الشبكة",
   "demoJournalTitle": "مجتمع يبني معًا.",
-  "demoJournalDescription": "نظرة خلف كواليس المشاريع والحياة في الحُرُم."
+  "demoJournalDescription": "نظرة خلف كواليس المشاريع والحياة في الحُرُم.",
+  "profileEyebrow": "ملف أعمال 42",
+  "profileSummary": "المشاريع والتعلّم ومحطات المسار ضمن شبكة 42.",
+  "profileProjectsHeading": "أعمال مختارة",
+  "profileProjectsNote": "سجل مشاريع 42",
+  "profileJourneyHeading": "مسار مستمر",
+  "profilePublicationsHeading": "من المجلّة",
+  "profilePublicationsUnavailable": "المنشورات غير متاحة بعد ضمن بيانات هذا الملف الشخصي.",
+  "profileCursus": "مسار 42",
+  "profileCampus": "الحرم",
+  "profileGrade": "الرتبة",
+  "profileProject": "مشروع 42",
+  "profileProjectStatus": "النتيجة",
+  "profileNoCursus": "لا يتوفر مسار 42.",
+  "profileSections": "أقسام الملف الشخصي",
+  "profileProjectsTab": "المشاريع",
+  "profileJourneyTab": "المسار",
+  "profilePublicationsTab": "المنشورات"
 }

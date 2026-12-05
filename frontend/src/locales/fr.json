@@ -76,5 +76,22 @@
   "demoJourneyDescription": "Les étapes qui ont changé le parcours de Camille.",
   "demoJournalLabel": "Le journal · Réseau",
   "demoJournalTitle": "Une communauté qui construit ensemble.",
-  "demoJournalDescription": "Dans les coulisses des projets et de la vie des campus."
+  "demoJournalDescription": "Dans les coulisses des projets et de la vie des campus.",
+  "profileEyebrow": "Portfolio 42",
+  "profileSummary": "Projets, apprentissages et étapes du parcours au sein du réseau 42.",
+  "profileProjectsHeading": "Quelques réalisations",
+  "profileProjectsNote": "Historique des projets 42",
+  "profileJourneyHeading": "Un parcours qui continue",
+  "profilePublicationsHeading": "Dans le journal",
+  "profilePublicationsUnavailable": "Les publications ne sont pas encore disponibles dans les données de ce profil.",
+  "profileCursus": "Parcours 42",
+  "profileCampus": "Campus",
+  "profileGrade": "Grade",
+  "profileProject": "Projet 42",
+  "profileProjectStatus": "Résultat",
+  "profileNoCursus": "Aucun parcours 42 disponible.",
+  "profileSections": "Sections du profil",
+  "profileProjectsTab": "Projets",
+  "profileJourneyTab": "Parcours",
+  "profilePublicationsTab": "Publications"
 }

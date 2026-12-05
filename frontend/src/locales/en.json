@@ -76,5 +76,22 @@
   "demoJourneyDescription": "The steps that shaped Camille’s journey.",
   "demoJournalLabel": "The journal · Network",
   "demoJournalTitle": "A community that builds together.",
-  "demoJournalDescription": "Behind the scenes of campus projects and daily life."
+  "demoJournalDescription": "Behind the scenes of campus projects and daily life.",
+  "profileEyebrow": "42 portfolio",
+  "profileSummary": "Projects, learning, and milestones across the 42 network.",
+  "profileProjectsHeading": "Selected work",
+  "profileProjectsNote": "42 project history",
+  "profileJourneyHeading": "A journey in progress",
+  "profilePublicationsHeading": "From the journal",
+  "profilePublicationsUnavailable": "Publications are not available in this profile data yet.",
+  "profileCursus": "42 journey",
+  "profileCampus": "Campus",
+  "profileGrade": "Grade",
+  "profileProject": "42 project",
+  "profileProjectStatus": "Result",
+  "profileNoCursus": "No 42 journey is available.",
+  "profileSections": "Profile sections",
+  "profileProjectsTab": "Projects",
+  "profileJourneyTab": "Journey",
+  "profilePublicationsTab": "Publications"
 }

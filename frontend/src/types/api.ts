@@ -9,6 +9,14 @@ export type Student = Session & {
   imageDetails?: StudentImage | null;
   status: string | null;
   level: number | null;
+  cursus?: {
+    id: number;
+    name?: string | null;
+    grade?: string | null;
+    level?: number | null;
+    begin_at?: string | null;
+    end_at?: string | null;
+  }[];
   campus?: Pick<Campus, "id" | "name" | "country">[];
   skills?: { id: number; name: string; level: number }[];
 };
