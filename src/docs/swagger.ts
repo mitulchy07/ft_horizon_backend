@@ -2,6 +2,26 @@
 import swaggerUi from "swagger-ui-express";
 import type { Express } from "express";
 
+function legalOperation(summary: string) {
+  return {
+    tags: ["Legal"],
+    summary,
+    parameters: [{ name: "lang", in: "query", schema: { type: "string", enum: ["fr", "en", "ar"], default: "fr" } }],
+    responses: {
+      200: {
+        description: "Approved legal document",
+        content: { "application/json": {
+          schema: { type: "object", required: ["paragraphs"], properties: {
+            paragraphs: { type: "array", items: { type: "string" } }
+          } }
+        } }
+      },
+      400: { description: "Invalid language" },
+      503: { description: "Approved content is unavailable" }
+    }
+  };
+}
+
 export function setupSwagger(app: Express) {
   const loginParam = {
     name: "login",
@@ -16,17 +36,22 @@ export function setupSwagger(app: Express) {
     info: {
       title: "42 Horizon API",
       version: "1.0.0",
-      description: "Backend API documentation for 42 Horizon"
+      description: "Versioned API. Existing unversioned endpoints remain available during migration."
     },
+
+    servers: [{ url: "/", description: "Current host" }],
 
     tags: [
       { name: "System" },
       { name: "Campuses" },
       { name: "Students" },
-      { name: "Authentication" }
+      { name: "Authentication" },
+      { name: "Legal" }
     ],
 
     paths: {
+      "/api/v1/legal/privacy-policy": { get: legalOperation("Get the privacy policy") },
+      "/api/v1/legal/terms-of-service": { get: legalOperation("Get the terms of service") },
       "/api": {
         get: {
           tags: ["System"],
@@ -37,7 +62,7 @@ export function setupSwagger(app: Express) {
         }
       },
 
-      "/api/health": {
+      "/api/v1/health": {
         get: {
           tags: ["System"],
           summary: "Health check",
@@ -47,7 +72,7 @@ export function setupSwagger(app: Express) {
         }
       },
 
-      "/api/campuses": {
+      "/api/v1/campuses": {
         get: {
           tags: ["Campuses"],
           summary: "List 42 campuses",
@@ -79,12 +104,14 @@ export function setupSwagger(app: Express) {
                 }
               }
             },
-            502: { description: "42 API error" }
+            502: { description: "42 API error" },
+            503: { description: "Upstream quota, temporary provider error, or shared storage unavailable. Retry-After is supplied for quota or provider cooldowns." },
+            504: { description: "42 API request timed out" }
           }
         }
       },
 
-      "/api/students/{login}": {
+      "/api/v1/students/{login}": {
         get: {
           tags: ["Students"],
           summary: "Get student profile",
@@ -92,12 +119,15 @@ export function setupSwagger(app: Express) {
           responses: {
             200: { description: "Student profile retrieved" },
             400: { description: "Invalid login" },
-            502: { description: "42 API error" }
+            404: { description: "Student not found" },
+            502: { description: "42 API error" },
+            503: { description: "Upstream quota, temporary provider error, or shared storage unavailable. Retry-After is supplied for quota or provider cooldowns." },
+            504: { description: "42 API request timed out" }
           }
         }
       },
 
-      "/api/students/{login}/projects": {
+      "/api/v1/students/{login}/projects": {
         get: {
           tags: ["Students"],
           summary: "Get student project history",
@@ -105,34 +135,41 @@ export function setupSwagger(app: Express) {
           responses: {
             200: { description: "Student projects retrieved" },
             400: { description: "Invalid login" },
-            502: { description: "42 API error" }
+            404: { description: "Student not found" },
+            502: { description: "42 API error" },
+            503: { description: "Upstream quota, temporary provider error, or shared storage unavailable. Retry-After is supplied for quota or provider cooldowns." },
+            504: { description: "42 API request timed out" }
           }
         }
       },
 
-      "/api/auth/42": {
+      "/api/v1/auth/42": {
         get: {
           tags: ["Authentication"],
           summary: "Login with 42",
           description:
-            "### [Click here to Login with 42](/api/auth/42)\n\n" +
+            "### [Click here to Login with 42](/api/v1/auth/42)\n\n" +
             "After authentication, return to Swagger and " +
-            "execute **GET /api/auth/me** to verify your session.\n\n" +
+            "execute **GET /api/v1/auth/me** to verify your session.\n\n" +
+            "For a Render session, open Swagger on Render before signing in.\n\n" +
             "Use the link instead of Try it out because OAuth " +
             "requires browser navigation.",
           responses: {
             302: { description: "Redirect to 42 Intranet" },
-            500: { description: "OAuth configuration error" }
+            429: { description: "Too many pending local sign-ins" },
+            500: { description: "OAuth configuration error" },
+            503: { description: "Shared session or OAuth state storage unavailable" }
           }
         }
       },
 
-      "/api/auth/42/callback": {
+      "/api/v1/auth/42/callback": {
         get: {
           tags: ["Authentication"],
           summary: "42 OAuth callback",
           description:
             "Automatically called by 42 after authentication. " +
+            "State is session-bound, expires after five minutes, and is consumed once. " +
             "Do not execute manually.",
           parameters: [
             {
@@ -152,12 +189,14 @@ export function setupSwagger(app: Express) {
             302: { description: "Authentication successful" },
             400: { description: "Invalid OAuth callback or authorization denied" },
             500: { description: "OAuth configuration or session error" },
-            502: { description: "42 API error" }
+            502: { description: "42 API error" },
+            503: { description: "Upstream quota, temporary provider error, or shared storage unavailable. Retry-After is supplied for quota or provider cooldowns." },
+            504: { description: "42 API request timed out" }
           }
         }
       },
 
-      "/api/auth/me": {
+      "/api/v1/auth/me": {
         get: {
           tags: ["Authentication"],
           summary: "Get authenticated user",
@@ -177,18 +216,19 @@ export function setupSwagger(app: Express) {
                 }
               }
             },
-            401: { description: "Not authenticated" }
+            401: { description: "Not authenticated" },
+            503: { description: "Shared session storage unavailable" }
           }
         }
       },
 
-      "/api/auth/logout": {
+      "/api/v1/auth/logout": {
         post: {
           tags: ["Authentication"],
           summary: "Logout from 42 Horizon",
           description:
             "Destroys the current session. " +
-            "After logout, GET /api/auth/me should return 401.",
+            "After logout, GET /api/v1/auth/me should return 401.",
           responses: {
             200: {
               description: "Logout successful",
@@ -200,7 +240,9 @@ export function setupSwagger(app: Express) {
                 }
               }
             },
-            500: { description: "Session error" }
+            403: { description: "Origin is not allowed" },
+            500: { description: "Session error" },
+            503: { description: "Shared session storage unavailable" }
           }
         }
       }
