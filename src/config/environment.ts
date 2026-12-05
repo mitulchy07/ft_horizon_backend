@@ -21,6 +21,7 @@ export function readEnvironment() {
     frontendOrigin,
     oauthReturnUrl: configuredFrontend ? new URL("/#dashboard", url).href : undefined,
     production,
+    avatarDelivery: !production || process.env.ENABLE_42_AVATARS === "1",
     trustProxy: process.env.TRUST_PROXY === "1"
   };
 }

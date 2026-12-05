@@ -5,7 +5,7 @@ import { Badge, Card, Notice } from "../../components/ui";
 import { Avatar } from "../../components/ui/Avatar";
 import { useRequest } from "../../hooks/useRequest";
 
-export function Student({ login, copy, language }: { login: string; copy: Messages; language: Language }) {
+export function Student({ login, ownLogin, copy, language }: { login: string; ownLogin: string; copy: Messages; language: Language }) {
   const profile = useRequest(useCallback(signal => getStudent(login, signal), [login]));
   const projects = useRequest(useCallback(signal => getProjects(login, signal), [login]));
   const number = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
@@ -31,7 +31,7 @@ export function Student({ login, copy, language }: { login: string; copy: Messag
               </ul>
             </div>
             <div className="order-first sm:order-none">
-              <Avatar image={profile.data.image} name={profile.data.name || profile.data.login} language={language} />
+              <Avatar login={profile.data.login === ownLogin ? ownLogin : undefined} name={profile.data.name || profile.data.login} language={language} />
             </div>
           </div>
         )}

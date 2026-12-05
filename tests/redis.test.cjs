@@ -56,6 +56,7 @@ test("two API instances share Redis", { skip: !redisUrl && "Set REDIS_TEST_URL t
   let campusFetches = 0;
   let campusProblems = 1;
   let exchanges = 0;
+  let avatarFetches = 0;
   const observed = [];
   async function mock42(request) {
     const url = new URL(request.url, "http://localhost");
@@ -78,6 +79,19 @@ test("two API instances share Redis", { skip: !redisUrl && "Set REDIS_TEST_URL t
       if (campusProblems-- > 0) return new Response(null, { status: 503 });
       return Response.json([{ id: 1, name: "Test Campus", secret: "excluded" }]);
     }
+    if (url.pathname === "/v2/users/student") {
+      return Response.json({
+        id: 1, login: "student", displayname: "Test Student",
+        image: { versions: { micro: "https://cdn.intra.42.fr/fixture-micro.jpg" } }
+      });
+    }
+    if (url.pathname === "/fixture-micro.jpg") {
+      assert.equal(request.headers.authorization, "Bearer mock-token");
+      avatarFetches++;
+      return new Response(new Uint8Array([255, 216, 255, 224, 255, 217]), {
+        headers: { "Content-Type": "image/jpeg" }
+      });
+    }
     if (url.pathname === "/v2/users/busy") {
       return new Response(null, { status: 429, headers: { "Retry-After": "45" } });
     }
@@ -87,16 +101,16 @@ test("two API instances share Redis", { skip: !redisUrl && "Set REDIS_TEST_URL t
   const mock = createServer((request, response) => {
     void mock42(request).then(async upstream => {
       response.writeHead(upstream.status, Object.fromEntries(upstream.headers));
-      response.end(await upstream.text());
+      response.end(Buffer.from(await upstream.arrayBuffer()));
     }).catch(() => response.writeHead(500).end());
   });
   mock.listen(0, "127.0.0.1");
   await once(mock, "listening");
   t.after(() => new Promise(resolve => mock.close(resolve)));
 
-  async function start() {
+  async function start(avatarDelivery = true) {
     const child = fork(join(__dirname, "fixtures/redis-api.cjs"), {
-      env: { ...process.env, MOCK_42_URL: `http://127.0.0.1:${mock.address().port}` }
+      env: { ...process.env, ENABLE_42_AVATARS: avatarDelivery ? "1" : "", MOCK_42_URL: `http://127.0.0.1:${mock.address().port}` }
     });
     t.after(() => {
       if (child.connected) child.disconnect();
@@ -173,6 +187,45 @@ test("two API instances share Redis", { skip: !redisUrl && "Set REDIS_TEST_URL t
     assert.equal((await call(first, callback(failed, "reject"), failed)).status, 502);
     assert.equal(exchanges, 2);
     assert.equal((await call(second, callback(failed, "reject"), failed)).status, 400);
+  });
+
+  await t.test("avatar rate limit and expiry are shared across API instances", async () => {
+    const flow = await initiate(first);
+    const loggedIn = await call(second, callback(flow), flow);
+    assert.equal(loggedIn.status, 302);
+    const session = { cookie: cookie(loggedIn) };
+    const avatar = "/api/v1/students/student/avatar?size=micro";
+    const key = "horizon:avatar:limit:1";
+    const disabled = await start(false);
+    assert.equal((await call(disabled.url, avatar, session)).status, 404);
+    assert.equal(avatarFetches, 0);
+    disabled.child.disconnect();
+
+    for (let i = 0; i < 12; i++) {
+      const result = await call(i % 2 ? first : second, avatar, session);
+      assert.equal(result.status, 200);
+      assert.equal(result.headers.get("cache-control"), "no-store");
+      assert.deepEqual([...new Uint8Array(await result.arrayBuffer())], [255, 216, 255, 224, 255, 217]);
+    }
+    const blocked = await Promise.all([call(first, avatar, session), call(second, avatar, session)]);
+    for (const result of blocked) {
+      assert.equal(result.status, 429);
+      assert.equal(result.headers.get("retry-after"), "60");
+    }
+    assert.equal(avatarFetches, 12);
+    assert.equal(await a.get(key), "14");
+    const ttl = await a.pTTL(key);
+    assert.ok(ttl > 0 && ttl <= 60_000);
+
+    await a.pExpire(key, 1);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    const reset = await call(second, avatar, session);
+    assert.equal(reset.status, 200);
+    await reset.arrayBuffer();
+    assert.equal(await a.get(key), "1");
+    assert.equal(avatarFetches, 13);
+    assert.equal((await call(first, "/api/v1/auth/logout", { ...session, method: "POST" })).status, 200);
+    assert.equal((await call(second, avatar, session)).status, 401);
   });
 
   await t.test("hourly ceiling, shared Retry-After, and fail-closed Redis errors", async () => {

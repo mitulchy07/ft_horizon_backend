@@ -12,6 +12,21 @@ test("versioned API and legacy compatibility with simulated 42 upstream", async 
     INTRA42_CLIENT_SECRET: "test-only-client-key",
     INTRA42_REDIRECT_URI: "https://api.test/api/v1/auth/42/callback"
   });
+  const studentImage = {
+    link: "https://cdn.example.test/photo.jpg",
+    versions: {
+      micro: null,
+      small: "https://cdn.example.test/small.jpg",
+      medium: "https://cdn.example.test/medium.jpg",
+      large: "https://cdn.example.test/large.jpg",
+      extra: "https://cdn.example.test/extra.jpg"
+    }
+  };
+  const cdn = "https://cdn.intra.42.fr";
+  const jpeg = Buffer.from([255, 216, 255, 224, 255, 217]);
+  let avatarImage;
+  let avatarReply = () => new Response(jpeg, { headers: { "Content-Type": "image/jpeg" } });
+  const imagePaths = [];
   let now = Date.now();
   let exchanges = 0;
   let campusFetches = 0;
@@ -19,6 +34,13 @@ test("versioned API and legacy compatibility with simulated 42 upstream", async 
   const localFetch = globalThis.fetch;
   t.mock.method(globalThis, "fetch", async (input, options) => {
     const url = new URL(input);
+    if (url.origin === cdn) {
+      assert.equal(options.redirect, "manual");
+      assert.equal(new Headers(options.headers).get("Authorization"), "Bearer mock-token");
+      assert.equal(options.signal instanceof AbortSignal, true);
+      imagePaths.push(url.pathname);
+      return avatarReply();
+    }
     assert.equal(url.origin, "https://api.intra.42.fr");
     switch (url.pathname) {
       case "/oauth/token":
@@ -33,7 +55,9 @@ test("versioned API and legacy compatibility with simulated 42 upstream", async 
         campusFetches++;
         return Response.json([{ id: 1, name: "Test Campus" }]);
       case "/v2/users/student":
-        return Response.json({ id: 1, login: "student", displayname: "Test Student" });
+        return Response.json({ id: 1, login: "student", displayname: "Test Student", image: avatarImage === undefined ? studentImage : avatarImage });
+      case "/v2/users/without-photo":
+        return Response.json({ id: 2, login: "without-photo", displayname: "No Photo" });
       case "/v2/users/missing":
         return new Response(null, { status: 404 });
       case "/v2/users/slow":
@@ -78,7 +102,10 @@ test("versioned API and legacy compatibility with simulated 42 upstream", async 
       ] });
       const student = await call(prefix + "/students/student");
       assert.equal(student.status, 200);
-      assert.equal((await student.json()).login, "student");
+      const studentBody = await student.json();
+      assert.equal(studentBody.login, "student");
+      assert.equal(studentBody.image, studentImage.link);
+      assert.deepEqual(studentBody.imageDetails, prefix === "/api/v1" ? studentImage : undefined);
       const projects = await call(prefix + "/students/student/projects");
       assert.equal(projects.status, 200);
       const projectBody = await projects.json();
@@ -86,6 +113,11 @@ test("versioned API and legacy compatibility with simulated 42 upstream", async 
       assert.equal(projectBody.total, 101);
       assert.equal(projectBody.projects.at(-1).id, 100);
     }
+    const noPhoto = await call("/api/v1/students/without-photo");
+    assert.equal(noPhoto.status, 200);
+    const noPhotoBody = await noPhoto.json();
+    assert.equal(Object.hasOwn(noPhotoBody, "image"), false);
+    assert.equal(Object.hasOwn(noPhotoBody, "imageDetails"), false);
     assert.equal(campusFetches, 1);
     assert.equal(projectFetches, 4);
     assert.equal((await call("/api/v1/students")).status, 404);
@@ -128,6 +160,71 @@ test("versioned API and legacy compatibility with simulated 42 upstream", async 
     assert.equal(redirect.searchParams.get("redirect_uri"), process.env.INTRA42_REDIRECT_URI);
     return { state: redirect.searchParams.get("state"), cookie: cookie(response) };
   }
+
+  await t.test("avatar enforces ownership, size, upstream validation and rate limits", async () => {
+    const path = "/api/v1/students/student/avatar";
+    const anonymous = await call(path);
+    assert.equal(anonymous.status, 401);
+    assert.equal(anonymous.headers.get("cache-control"), "no-store");
+    assert.equal((await call("/api/students/student/avatar")).status, 404);
+
+    const pending = await signIn("/api/v1");
+    const callback = await call("/api/v1/auth/42/callback?code=mock&state=" + pending.state, {
+      headers: headers(pending.cookie)
+    });
+    assert.equal(callback.status, 302);
+    const authenticated = { headers: headers(cookie(callback)) };
+    assert.equal((await call("/api/v1/students/someone/avatar", authenticated)).status, 403);
+    assert.equal((await call(path + "?size=giant", authenticated)).status, 400);
+    assert.equal((await call(path + "?size=micro&size=small", authenticated)).status, 400);
+    assert.equal(imagePaths.length, 0);
+
+    avatarImage = { link: cdn + "/original.jpg", versions: { micro: cdn + "/micro.jpg", medium: cdn + "/medium.jpg" } };
+    const image = await call(path, authenticated);
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get("content-type"), "image/jpeg");
+    assert.equal(image.headers.get("cache-control"), "no-store");
+    assert.equal(image.headers.get("x-content-type-options"), "nosniff");
+    assert.equal(image.headers.get("cross-origin-resource-policy"), "same-site");
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), jpeg);
+    assert.equal((await call(path + "?size=micro", authenticated)).status, 200);
+    assert.equal((await call(path + "?size=large", authenticated)).status, 200);
+    assert.deepEqual(imagePaths, ["/medium.jpg", "/micro.jpg", "/original.jpg"]);
+
+    avatarImage = { link: "https://cdn.intra.42.fr.attacker.test/photo.jpg" };
+    assert.equal((await call(path, authenticated)).status, 502);
+    assert.equal(imagePaths.length, 3);
+
+    avatarImage = { link: cdn + "/original.jpg" };
+    avatarReply = () => Response.redirect("https://attacker.test/photo.jpg", 302);
+    const redirect = await call(path, authenticated);
+    assert.equal(redirect.status, 502);
+    assert.equal(redirect.headers.has("location"), false);
+
+    avatarReply = () => new Response(jpeg, { headers: { "Content-Type": "image/jpeg", "Content-Length": "2097153" } });
+    assert.equal((await call(path, authenticated)).status, 502);
+    avatarReply = () => new Response(Buffer.alloc(2 * 1024 * 1024 + 1), { headers: { "Content-Type": "image/jpeg" } });
+    assert.equal((await call(path, authenticated)).status, 502);
+    avatarReply = () => new Response("not a jpeg", { headers: { "Content-Type": "image/jpeg" } });
+    assert.equal((await call(path, authenticated)).status, 502);
+    avatarReply = () => new Response(jpeg, { headers: { "Content-Type": "text/html" } });
+    assert.equal((await call(path, authenticated)).status, 502);
+    avatarReply = () => new Response(null, { status: 503 });
+    assert.equal((await call(path, authenticated)).status, 503);
+    avatarReply = () => new Response(null, { status: 403 });
+    assert.equal((await call(path, authenticated)).status, 502);
+    avatarImage = null;
+    assert.equal((await call(path, authenticated)).status, 404);
+    const limited = await call(path, authenticated);
+    assert.equal(limited.status, 429);
+    assert.equal(limited.headers.get("retry-after"), "60");
+
+    const logout = await call("/api/v1/auth/logout", { ...authenticated, method: "POST" });
+    assert.equal(logout.status, 200);
+    assert.equal((await call(path, authenticated)).status, 401);
+    avatarImage = undefined;
+    exchanges = 0;
+  });
 
   await t.test("OAuth state expiry, session binding, concurrent replay and logout", async () => {
     const expired = await signIn("/api/v1");

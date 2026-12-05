@@ -117,12 +117,65 @@ export function setupSwagger(app: Express) {
           summary: "Get student profile",
           parameters: [loginParam],
           responses: {
-            200: { description: "Student profile retrieved" },
+            200: {
+              description: "Student profile retrieved",
+              content: {
+                "application/json": {
+                  schema: {
+                    type: "object",
+                    properties: {
+                      image: {
+                        type: "string", format: "uri", nullable: true,
+                        description: "Original 42 photo URL retained for compatibility"
+                      },
+                      imageDetails: {
+                        type: "object", nullable: true,
+                        description: "Original image object from 42 when supplied",
+                        properties: {
+                          link: { type: "string", format: "uri", nullable: true },
+                          versions: {
+                            type: "object", nullable: true,
+                            description: "Native 42 image URLs by size, such as micro, small, medium and large",
+                            additionalProperties: { type: "string", format: "uri", nullable: true }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
             400: { description: "Invalid login" },
             404: { description: "Student not found" },
             502: { description: "42 API error" },
             503: { description: "Upstream quota, temporary provider error, or shared storage unavailable. Retry-After is supplied for quota or provider cooldowns." },
             504: { description: "42 API request timed out" }
+          }
+        }
+      },
+
+      "/api/v1/students/{login}/avatar": {
+        get: {
+          tags: ["Students"],
+          summary: "Get your own 42 avatar",
+          description: "Requires a Horizon session belonging to the requested student. The server may use another native 42 size when the requested size has no URL.",
+          parameters: [loginParam, {
+            name: "size", in: "query",
+            schema: { type: "string", enum: ["large", "medium", "small", "micro"], default: "medium" }
+          }],
+          responses: {
+            200: {
+              description: "Private, non-cacheable JPEG image",
+              content: { "image/jpeg": { schema: { type: "string", format: "binary" } } }
+            },
+            400: { description: "Invalid login or size" },
+            401: { description: "Horizon session required" },
+            403: { description: "The session does not belong to this student" },
+            404: { description: "Avatar not found" },
+            429: { description: "Avatar request limit reached" },
+            502: { description: "42 avatar unavailable or invalid" },
+            503: { description: "42 service or shared session storage unavailable" },
+            504: { description: "42 request timed out" }
           }
         }
       },

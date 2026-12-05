@@ -1,12 +1,13 @@
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import express from "express";
+import express, { type RequestHandler } from "express";
 import cors from "cors";
 import session from "express-session";
 import { readEnvironment } from "./config/environment";
 import { setupSwagger } from "./docs/swagger";
 import { handleError } from "./middleware/errors";
 import { createAuthRouter } from "./routes/auth";
+import { createAvatarHandler } from "./routes/avatar";
 import { createDataRouter } from "./routes/data";
 import { create42Client } from "./services/intra42";
 import { createOAuthState } from "./services/oauth-state";
@@ -50,11 +51,18 @@ export async function createApp({ legalDocuments = {}, now = Date.now, redis }: 
   });
 
   setupSwagger(app);
-  app.use(["/api/v1/auth", "/api/auth"], (req, res, next) => {
+  const requireSession: RequestHandler = (req, res, next) => {
     res.set("Cache-Control", "no-store");
     if (redis && !redis.isReady) return next(redisUnavailable());
     authSession(req, res, error => next(error && redis ? redisUnavailable() : error));
-  }, authRoutes);
+  };
+  app.use(["/api/v1/auth", "/api/auth"], requireSession, authRoutes);
+  if (config.avatarDelivery) {
+    app.get("/api/v1/students/:login/avatar", (_req, res, next) => {
+      res.set("Cross-Origin-Resource-Policy", "same-site");
+      next();
+    }, requireSession, createAvatarHandler(upstream, redis));
+  }
   app.use("/api/v1/legal", createLegalRouter(legalDocuments));
   app.use(["/api/v1", "/api"], createDataRouter(upstream));
   app.use("/api", (_req, res) => res.status(404).json({ error: "API endpoint not found" }));

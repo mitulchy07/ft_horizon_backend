@@ -1,14 +1,11 @@
-import { defaultApiOrigin } from "../constants/api";
+import { apiUrl } from "../constants/api";
 import type { Campus, Project, Session, Student } from "../types/api";
 
-const origin = new URL(import.meta.env.VITE_API_ORIGIN || defaultApiOrigin);
-if (origin.protocol !== "https:") throw new Error("An HTTPS API origin is required.");
-
-export const loginUrl = new URL("/api/auth/42", origin).href;
-export const sessionUrl = new URL("/api/auth/me", origin).href;
+export const loginUrl = apiUrl("/auth/42").href;
+export const sessionUrl = apiUrl("/auth/me").href;
 
 async function request<T>(path: string, signal?: AbortSignal, method = "GET", session = false) {
-  const response = await fetch(new URL(path, origin), {
+  const response = await fetch(apiUrl(path), {
     method,
     signal,
     credentials: session ? "include" : "omit",
@@ -21,18 +18,19 @@ async function request<T>(path: string, signal?: AbortSignal, method = "GET", se
 }
 
 export const getSession = (signal: AbortSignal) =>
-  request<Session>("/api/auth/me", signal, "GET", true);
-export const logout = () => request("/api/auth/logout", undefined, "POST", true);
+  request<Session>("/auth/me", signal, "GET", true);
+export const logout = () => request("/auth/logout", undefined, "POST", true);
 export const getCampuses = (signal: AbortSignal) =>
-  request<{ campuses: Campus[] }>("/api/campuses", signal);
+  request<{ campuses: Campus[] }>("/campuses", signal);
 export const getStudent = (login: string, signal: AbortSignal) =>
-  request<Student>(`/api/students/${encodeURIComponent(login)}`, signal);
+  request<Student>(`/students/${encodeURIComponent(login)}`, signal);
 export const getProjects = (login: string, signal: AbortSignal) =>
-  request<{ projects: Project[] }>(`/api/students/${encodeURIComponent(login)}/projects`, signal);
+  request<{ projects: Project[] }>(`/students/${encodeURIComponent(login)}/projects`, signal);
 
 export async function getLegalDocument(kind: "privacy" | "terms", language: string, signal: AbortSignal) {
   const params = new URLSearchParams({ lang: language });
-  const document = await request<{ paragraphs?: unknown }>(`/api/legal/${kind}?${params}`, signal);
+  const endpoint = kind === "privacy" ? "privacy-policy" : "terms-of-service";
+  const document = await request<{ paragraphs?: unknown }>(`/legal/${endpoint}?${params}`, signal);
   const paragraphs = document?.paragraphs;
   if (!Array.isArray(paragraphs) || !paragraphs.every((item): item is string => typeof item === "string")) {
     throw new Error("Invalid legal document");

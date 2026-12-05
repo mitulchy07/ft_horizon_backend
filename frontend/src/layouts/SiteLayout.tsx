@@ -53,7 +53,7 @@ export function SiteLayout({ children, page, language, setLanguage, user, signOu
             }}>
               <summary className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-pill bg-surface px-4 text-label font-medium ${focusRing}`}>
                 {user ? (
-                  <><Avatar compact name={user.name} language={language} /><bdi className="wrap-anywhere">{user.name}</bdi></>
+                  <><Avatar compact login={user.login} name={user.name} language={language} /><bdi className="wrap-anywhere">{user.name}</bdi></>
                 ) : copy.accountSettings}
               </summary>
               <div className="absolute end-0 z-10 mt-2 grid w-56 max-w-[calc(100vw-2rem)] gap-3 rounded-card border border-line bg-panel p-4">

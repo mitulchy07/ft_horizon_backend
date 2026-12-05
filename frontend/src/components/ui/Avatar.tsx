@@ -1,24 +1,22 @@
 import { useState } from "react";
 import type { Language } from "../../locales";
+import { apiUrl } from "../../constants/api";
 
 function initials(name: string, language: Language) {
   return name.trim().split(/\s+/u).slice(0, 2)
     .map(word => Array.from(word)[0] ?? "").join("").toLocaleUpperCase(language);
 }
 
-function photoUrl(image?: string | null) {
-  if (!image) return null;
-  try {
-    const url = new URL(image);
-    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
-export function Avatar({ image, name, language, compact = false }: { image?: string | null; name: string; language: Language; compact?: boolean }) {
-  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
-  const photo = photoUrl(image);
+export function Avatar({ login, name, language, compact = false }: {
+  login?: string;
+  name: string;
+  language: Language;
+  compact?: boolean;
+}) {
+  const [unavailable, setUnavailable] = useState<string>();
+  const size = compact ? "micro" : "medium";
+  const enabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_42_AVATARS === "1";
+  const photo = enabled && login ? apiUrl(`/students/${encodeURIComponent(login)}/avatar?size=${size}`).href : undefined;
   const label = initials(name, language);
 
   return (
@@ -29,9 +27,9 @@ export function Avatar({ image, name, language, compact = false }: { image?: str
           <path d="M5 21v-2a7 7 0 0 1 14 0v2" strokeLinecap="round" />
         </svg>
       )}
-      {photo && photo !== failedPhoto && (
-        <img src={photo} alt="" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover"
-          onError={() => setFailedPhoto(photo)} />
+      {photo && photo !== unavailable && (
+        <img key={photo} src={photo} alt="" crossOrigin="use-credentials" referrerPolicy="no-referrer" className="absolute inset-0 size-full object-cover"
+          onError={() => setUnavailable(photo)} />
       )}
     </div>
   );

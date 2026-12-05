@@ -8,7 +8,9 @@ async function start() {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = (input, options) => {
     const url = new URL(input);
-    if (url.origin !== "https://api.intra.42.fr") throw new Error("Unexpected upstream origin");
+    if (url.origin !== "https://api.intra.42.fr" && url.origin !== "https://cdn.intra.42.fr") {
+      throw new Error("Unexpected upstream origin");
+    }
     return originalFetch(new URL(url.pathname + url.search, process.env.MOCK_42_URL), options);
   };
 

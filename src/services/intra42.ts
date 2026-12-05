@@ -2,6 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { create42Quota, quotaError } from "./42-quota";
 import { compareAndDelete, redisCommand, type Redis } from "./redis";
+import { avatarSizes, fetchAvatarImage, type AvatarSize } from "./avatar-image";
 import { ApiError } from "../middleware/errors";
 
 
@@ -162,8 +163,9 @@ export function create42Client(redis?: Redis) {
     last_name: string;
     displayname: string;
     image?: {
-      link?: string;
-    };
+      link?: string | null;
+      versions?: Record<string, string | null> | null;
+    } | null;
     campus?: Array<{
       id: number;
       name: string;
@@ -205,6 +207,19 @@ export function create42Client(redis?: Redis) {
   function get42Student(login: string) {
     return coalesce(pendingStudents, login, () =>
       intra42Get<Student42>(`/v2/users/${encodeURIComponent(login)}`, true));
+  }
+
+  async function get42StudentAvatar(login: string, userId: number, size: AvatarSize) {
+    const student = await get42Student(login).catch(error => {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError(502, "Failed to retrieve student for avatar");
+    });
+    if (student.id !== userId) throw new ApiError(403, "Avatar is available only to its owner");
+    const image = student.image;
+    const url = image?.versions?.[size] || image?.link ||
+      avatarSizes.map(variant => image?.versions?.[variant]).find(Boolean);
+    if (!url) throw new ApiError(404, "Avatar not found");
+    return fetchAvatarImage(url, getAccessToken);
   }
 
   type Campus42 = {
@@ -290,7 +305,7 @@ export function create42Client(redis?: Redis) {
     });
   }
 
-  return { fetch42, get42Campuses, get42Student, get42StudentProjects };
+  return { fetch42, get42Campuses, get42Student, get42StudentAvatar, get42StudentProjects };
 }
 
 export type Client42 = ReturnType<typeof create42Client>;

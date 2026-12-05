@@ -65,6 +65,7 @@ export function createDataRouter({ get42Campuses, get42Student, get42StudentProj
         last_name: student.last_name,
         name: student.displayname,
         image: student.image?.link,
+        imageDetails: req.baseUrl.toLowerCase() === "/api/v1" ? student.image : undefined,
         campus: student.campus?.map(campus => ({
           id: campus.id,
           name: campus.name,
