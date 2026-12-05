@@ -2,9 +2,8 @@ import { useCallback } from "react";
 import { getProjects, getStudent } from "../../services/api";
 import type { Language, Messages } from "../../locales";
 import { Badge, Card, Notice } from "../../components/ui";
-import { useRequest } from "../../hooks/useRequest";
-
 import { Avatar } from "../../components/ui/Avatar";
+import { useRequest } from "../../hooks/useRequest";
 
 export function Student({ login, copy, language }: { login: string; copy: Messages; language: Language }) {
   const profile = useRequest(useCallback(signal => getStudent(login, signal), [login]));
@@ -31,7 +30,9 @@ export function Student({ login, copy, language }: { login: string; copy: Messag
                 {profile.data.campus?.map(campus => <li key={campus.id}><Badge><bdi>{campus.name}</bdi></Badge></li>)}
               </ul>
             </div>
-            <Avatar key={profile.data.image} image={profile.data.image} name={profile.data.name} language={language} />
+            <div className="order-first sm:order-none">
+              <Avatar image={profile.data.image} name={profile.data.name || profile.data.login} language={language} />
+            </div>
           </div>
         )}
       </section>
