@@ -41,9 +41,8 @@ export function SiteLayout({ children, page, language, setLanguage, user, signOu
           <div className="grid items-center gap-x-6 gap-y-2 py-4 sm:grid-cols-[1fr_auto_1fr] sm:py-6">
             <Link href="#home"><bdi dir="ltr" className="text-xl font-medium uppercase tracking-wide sm:text-2xl">{copy.title}</bdi></Link>
             <nav aria-label={copy.navigation} className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-label text-muted">
-              {page === "home" ? (
-                <><span>{copy.world}</span><span aria-hidden="true">/</span><span>{copy.allCampuses}</span></>
-              ) : navLink("home")}
+              {page === "home" && <><span>{copy.world}</span><span aria-hidden="true">/</span><span>{copy.allCampuses}</span></>}
+              {user && navLink("dashboard", copy.myDashboard)}
               <label className="sr-only" htmlFor="navigation-language">{copy.languageLabel}</label>
               <select id="navigation-language" aria-label={copy.languageLabel} value={language}
                 onChange={event => {
@@ -64,8 +63,6 @@ export function SiteLayout({ children, page, language, setLanguage, user, signOu
                 className={`min-h-11 max-w-28 cursor-pointer rounded-control border border-transparent bg-transparent px-2 text-label text-link ${focusRing}`}>
                 {themes.map(value => <option key={value} value={value}>{copy[value]}</option>)}
               </select>
-              {navLink("privacy", copy.privacy)}
-              {navLink("terms", copy.terms)}
             </nav>
             <div className="flex min-w-0 flex-wrap items-center justify-start gap-3 sm:justify-end">
               {user && <details ref={settings} className="relative min-w-0 max-w-full" onBlur={event => {
