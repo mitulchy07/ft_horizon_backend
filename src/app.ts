@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { resolve } from "node:path";
 import express from "express";
 import cors from "cors";
 import session from "express-session";
@@ -56,6 +58,14 @@ export async function createApp({ legalDocuments = {}, now = Date.now, redis }: 
   app.use("/api/v1/legal", createLegalRouter(legalDocuments));
   app.use(["/api/v1", "/api"], createDataRouter(upstream));
   app.use("/api", (_req, res) => res.status(404).json({ error: "API endpoint not found" }));
+  if (process.env.SERVE_FRONTEND === "1") {
+    const frontend = resolve(__dirname, "../frontend/dist");
+    if (!existsSync(resolve(frontend, "index.html"))) {
+      throw new Error("The frontend build is missing");
+    }
+    app.use(express.static(frontend));
+  }
+
   app.use(handleError);
   return app;
 }

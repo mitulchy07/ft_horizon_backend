@@ -297,3 +297,9 @@ Verify `/api/v1/auth/me`, send a session-bearing POST to
 - [ ] Production deployment and protections
 
 Update this checklist as features are merged. **A documented route is not proof it has been implemented or tested in every branch.**
+
+
+For a same-origin Render deployment from this repository, set
+`SERVE_FRONTEND=1` and set `FRONTEND_URL` to the backend HTTPS origin.
+The build then compiles the React app and Express serves it at `/`.
+Keep the 42 callback on that origin at `/api/v1/auth/42/callback`.

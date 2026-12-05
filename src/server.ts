@@ -45,7 +45,8 @@ async function start() {
 void start().catch(error => {
   const safeMessages = [
     "SESSION_SECRET is missing", "REDIS_URL is required in production",
-    "Unable to connect to Redis", "FRONTEND_URL must be an HTTPS origin without a trailing slash"
+    "Unable to connect to Redis", "FRONTEND_URL must be an HTTPS origin without a trailing slash",
+    "The frontend build is missing"
   ];
   console.error(error instanceof Error && safeMessages.includes(error.message)
     ? error.message

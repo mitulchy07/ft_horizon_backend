@@ -7,7 +7,8 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "check": "tsc --noEmit",
-    "test": "npm run build && node --test tests/*.test.cjs"
+    "test": "npm run build && node --test tests/*.test.cjs",
+    "postbuild": "if [ \"$SERVE_FRONTEND\" = \"1\" ]; then npm --prefix frontend ci --include=dev && npm --prefix frontend run build; fi"
   },
   "keywords": [],
   "author": "",
