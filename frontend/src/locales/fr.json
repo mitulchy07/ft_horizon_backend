@@ -79,7 +79,7 @@
   "demoJournalDescription": "Dans les coulisses des projets et de la vie des campus.",
   "profileEyebrow": "Portfolio 42",
   "profileSummary": "Projets, apprentissages et étapes du parcours au sein du réseau 42.",
-  "profileProjectsHeading": "Quelques réalisations",
+  "profileProjectsHeading": "Projets récents",
   "profileProjectsNote": "Historique des projets 42",
   "profileJourneyHeading": "Un parcours qui continue",
   "profilePublicationsHeading": "Dans le journal",
@@ -93,5 +93,6 @@
   "profileSections": "Sections du profil",
   "profileProjectsTab": "Projets",
   "profileJourneyTab": "Parcours",
-  "profilePublicationsTab": "Publications"
+  "profilePublicationsTab": "Publications",
+  "seeMore": "Voir plus"
 }

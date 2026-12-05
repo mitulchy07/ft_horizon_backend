@@ -1,17 +1,26 @@
-import { useCallback } from "react";
+import { useCallback, useState } from "react";
 import { getProjects, getStudent } from "../../services/api";
 import type { Language, Messages } from "../../locales";
-import { Badge, Card, Link, Notice } from "../../components/ui";
+import { Badge, Button, Card, Link, Notice } from "../../components/ui";
 import { Avatar } from "../../components/ui/Avatar";
 import { useRequest } from "../../hooks/useRequest";
 
 export function Student({ login, ownLogin, copy, language }: { login: string; ownLogin: string; copy: Messages; language: Language }) {
+  const [visibleProjectCount, setVisibleProjectCount] = useState(5);
   const profile = useRequest(useCallback(signal => getStudent(login, signal), [login]));
   const projects = useRequest(useCallback(signal => getProjects(login, signal), [login]));
   const number = new Intl.NumberFormat(language, { maximumFractionDigits: 2 });
   const date = new Intl.DateTimeFormat(language, { dateStyle: "medium", timeZone: "UTC" });
   const skills = profile.status === "ready" ? profile.data?.skills ?? [] : [];
   const cursus = profile.status === "ready" ? profile.data?.cursus ?? [] : [];
+  const recentProjects = projects.status === "ready"
+    ? [...(projects.data?.projects ?? [])].sort((a, b) => {
+      const dateA = Date.parse(a.marked_at ?? a.created_at ?? "");
+      const dateB = Date.parse(b.marked_at ?? b.created_at ?? "");
+      return (Number.isNaN(dateB) ? 0 : dateB) - (Number.isNaN(dateA) ? 0 : dateA);
+    })
+    : [];
+  const visibleProjects = recentProjects.slice(0, visibleProjectCount);
 
   return (
     <div className="space-y-10 sm:space-y-12">
@@ -55,9 +64,9 @@ export function Student({ login, ownLogin, copy, language }: { login: string; ow
             {projects.status === "loading" && <Notice>{copy.loading}</Notice>}
             {projects.status === "error" && <Notice error>{copy.loadError}</Notice>}
             {projects.status === "ready" && (
-              projects.data?.projects.length ? (
+              recentProjects.length ? (
                 <ul className="grid gap-5 md:grid-cols-2">
-                  {projects.data.projects.map(project => {
+                  {visibleProjects.map(project => {
                     const marked = project.marked_at ? Date.parse(project.marked_at) : NaN;
                     return (
                       <li key={project.id} className="min-w-0 space-y-3">
@@ -77,6 +86,11 @@ export function Student({ login, ownLogin, copy, language }: { login: string; ow
                   })}
                 </ul>
               ) : <Notice>{copy.empty}</Notice>
+            )}
+            {projects.status === "ready" && visibleProjectCount < recentProjects.length && (
+              <Button type="button" onClick={() => setVisibleProjectCount(count => count + 5)}>
+                {copy.seeMore}
+              </Button>
             )}
           </section>
 

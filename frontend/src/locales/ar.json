@@ -79,7 +79,7 @@
   "demoJournalDescription": "نظرة خلف كواليس المشاريع والحياة في الحُرُم.",
   "profileEyebrow": "ملف أعمال 42",
   "profileSummary": "المشاريع والتعلّم ومحطات المسار ضمن شبكة 42.",
-  "profileProjectsHeading": "أعمال مختارة",
+  "profileProjectsHeading": "أحدث المشاريع",
   "profileProjectsNote": "سجل مشاريع 42",
   "profileJourneyHeading": "مسار مستمر",
   "profilePublicationsHeading": "من المجلّة",
@@ -93,5 +93,6 @@
   "profileSections": "أقسام الملف الشخصي",
   "profileProjectsTab": "المشاريع",
   "profileJourneyTab": "المسار",
-  "profilePublicationsTab": "المنشورات"
+  "profilePublicationsTab": "المنشورات",
+  "seeMore": "عرض المزيد"
 }

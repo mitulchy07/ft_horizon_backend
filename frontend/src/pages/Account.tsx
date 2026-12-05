@@ -37,7 +37,7 @@ export function Account({ copy, language, profile, user }: { copy: Messages; lan
           </form>
         )}
       </Card>
-      {selectedLogin && <Student login={selectedLogin} ownLogin={user.login} copy={copy} language={language} />}
+      {selectedLogin && <Student key={selectedLogin} login={selectedLogin} ownLogin={user.login} copy={copy} language={language} />}
     </div>
   );
 }

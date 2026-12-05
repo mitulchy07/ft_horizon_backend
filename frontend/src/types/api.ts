@@ -20,4 +20,11 @@ export type Student = Session & {
   campus?: Pick<Campus, "id" | "name" | "country">[];
   skills?: { id: number; name: string; level: number }[];
 };
-export type Project = { id: number; name?: string; score: number | null; validated: boolean | null; marked_at?: string | null };
+export type Project = {
+  id: number;
+  name?: string;
+  score: number | null;
+  validated: boolean | null;
+  created_at?: string | null;
+  marked_at?: string | null;
+};
