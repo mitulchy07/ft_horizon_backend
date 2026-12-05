@@ -2,5 +2,6 @@ export const pages = ["home", "login", "dashboard", "profile", "register", "priv
 export type Page = typeof pages[number];
 
 export function readPage(): Page {
-  return pages.find(page => location.hash === `#${page}`) ?? "home";
+  const hash = location.hash.slice(1);
+  return pages.find(page => hash === page) ?? (hash.startsWith("profile-") ? "profile" : "home");
 }
