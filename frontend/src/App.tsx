@@ -40,7 +40,7 @@ export function App() {
     <SiteLayout page={page} language={language} setLanguage={setLanguage}
       user={user} signOut={signOut} signingOut={signingOut}>
       {signOutFailed && <Notice error>{copy.signOutError}</Notice>}
-      {page === "home" && <Home copy={copy} language={language} />}
+      {page === "home" && <Home copy={copy} />}
       {(entryPage || privatePage) && (destination || signingOut || session.status === "loading") && (
         <Notice>{copy.loading}</Notice>
       )}

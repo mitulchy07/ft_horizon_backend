@@ -39,13 +39,19 @@ export function SiteLayout({ children, page, language, setLanguage, user, signOu
       <header className="border-b border-line/35 bg-canvas">
         <Container>
           <div className="grid items-center gap-x-6 gap-y-2 py-4 sm:grid-cols-[1fr_auto_1fr] sm:py-6">
-            <Link href="#home"><bdi dir="ltr" className="text-xl font-medium uppercase sm:text-2xl">{copy.title}</bdi></Link>
+            <Link href="#home"><bdi dir="ltr" className="text-xl font-medium uppercase tracking-wide sm:text-2xl">{copy.title}</bdi></Link>
             <nav aria-label={copy.navigation} className="flex flex-wrap items-center gap-x-3 text-label text-muted">
               {page === "home" ? (
                 <><span>{copy.world}</span><span aria-hidden="true">/</span><span>{copy.allCampuses}</span></>
               ) : navLink("home")}
             </nav>
             <div className="flex min-w-0 flex-wrap items-center justify-start gap-3 sm:justify-end">
+              {page === "home" && (
+                <button type="button" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                  className={`min-h-11 rounded-control px-3 text-label font-medium text-link hover:underline ${focusRing}`}>
+                  {theme === "dark" ? copy.switchToLight : copy.switchToDark}
+                </button>
+              )}
               <details ref={settings} className="relative min-w-0 max-w-full" onBlur={event => {
                 if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
               }} onKeyDown={event => {
@@ -54,9 +60,12 @@ export function SiteLayout({ children, page, language, setLanguage, user, signOu
                   event.currentTarget.querySelector("summary")?.focus();
                 }
               }}>
-                <summary className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-pill px-4 text-label font-medium text-link hover:underline ${focusRing}`}>
+                <summary aria-label={page === "home" && !user ? copy.languageLabel : undefined}
+                  className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-pill px-4 text-label font-medium text-link hover:underline ${focusRing}`}>
                   {user ? (
                     <><Avatar compact login={user.login} name={user.name} language={language} /><bdi className="wrap-anywhere">{user.name}</bdi></>
+                  ) : page === "home" ? (
+                    <><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" className="size-5"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></svg><span className="sr-only">{copy.languageLabel}</span></>
                   ) : copy.accountSettings}
                 </summary>
                 <div className="absolute start-0 z-10 sm:start-auto sm:end-0 mt-2 grid w-56 max-w-[calc(100vw-2rem)] gap-3 rounded-card border border-line bg-panel p-4">
@@ -88,12 +97,12 @@ export function SiteLayout({ children, page, language, setLanguage, user, signOu
                   {user && <Button type="button" aria-disabled={signingOut} onClick={signOut}>{copy.logout}</Button>}
                 </div>
               </details>
-              {!user && navLink("login")}
+              {!user && navLink("login", page === "home" ? copy.homeSignIn : copy.login)}
             </div>
           </div>
         </Container>
       </header>
-      <main className="flex-1 py-8 sm:py-12">
+      <main className={`flex-1 ${page === "home" ? "py-4 sm:py-6" : "py-8 sm:py-12"}`}>
         <Container>
           {children}
         </Container>

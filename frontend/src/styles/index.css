@@ -58,6 +58,8 @@
     --h42-on-action: var(--h42-white);
     --h42-error-line: #ed3091;
     --h42-line: color-mix(in srgb, var(--h42-ink) 45%, var(--h42-canvas));
+    --h42-globe-land: #dcebe8;
+    --h42-globe-grid: #a9c2bf;
   }
 
   :root[data-theme="dark"] {
@@ -70,6 +72,8 @@
     --h42-muted: #95b0b0;
     --h42-action: #96a3eb;
     --h42-on-action: var(--h42-black);
+    --h42-globe-land: #385452;
+    --h42-globe-grid: #718b89;
   }
 
   body {
