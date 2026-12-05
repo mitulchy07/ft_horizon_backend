@@ -38,53 +38,58 @@ export function SiteLayout({ children, page, language, setLanguage, user, signOu
     <div className="flex min-h-dvh flex-col">
       <header className="border-b border-line/35 bg-canvas">
         <Container>
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-4">
-            <Link href="#home"><bdi dir="ltr" className="text-xl font-medium uppercase">{copy.title}</bdi></Link>
-            <nav aria-label={copy.navigation} className="order-last flex w-full flex-wrap gap-x-4 sm:order-none sm:w-auto">
-              {navLink("home")}{!user && navLink("login")}
+          <div className="grid items-center gap-x-6 gap-y-2 py-4 sm:grid-cols-[1fr_auto_1fr] sm:py-6">
+            <Link href="#home"><bdi dir="ltr" className="text-xl font-medium uppercase sm:text-2xl">{copy.title}</bdi></Link>
+            <nav aria-label={copy.navigation} className="flex flex-wrap items-center gap-x-3 text-label text-muted">
+              {page === "home" ? (
+                <><span>{copy.world}</span><span aria-hidden="true">/</span><span>{copy.allCampuses}</span></>
+              ) : navLink("home")}
             </nav>
-            <details ref={settings} className="relative min-w-0 max-w-full" onBlur={event => {
-              if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
-            }} onKeyDown={event => {
-              if (event.key === "Escape" && event.currentTarget.open) {
-                event.currentTarget.open = false;
-                event.currentTarget.querySelector("summary")?.focus();
-              }
-            }}>
-              <summary className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-pill bg-surface px-4 text-label font-medium ${focusRing}`}>
-                {user ? (
-                  <><Avatar compact login={user.login} name={user.name} language={language} /><bdi className="wrap-anywhere">{user.name}</bdi></>
-                ) : copy.accountSettings}
-              </summary>
-              <div className="absolute end-0 z-10 mt-2 grid w-56 max-w-[calc(100vw-2rem)] gap-3 rounded-card border border-line bg-panel p-4">
-                {user && (
-                  <div className="grid border-b border-line/35 pb-2">
-                    {navLink("dashboard", copy.myDashboard)}
-                    {navLink("profile", copy.myProfile)}
-                  </div>
-                )}
-                <Field label={copy.languageLabel}>
-                  <Select value={language} onChange={event => {
-                    const value = event.currentTarget.value;
-                    if (isLanguage(value)) setLanguage(value);
-                  }}>
-                    {Object.entries(languages).map(([code, { label, direction }]) => (
-                      <option key={code} value={code} lang={code} dir={direction}>{label}</option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label={copy.theme}>
-                  <Select value={theme} onChange={event => {
-                    const value = event.currentTarget.value;
-                    if (isTheme(value)) setTheme(value);
-                  }}>
-                    {themes.map(value => <option key={value} value={value}>{copy[value]}</option>)}
-                  </Select>
-                </Field>
-                <div className="grid border-t border-line/35 pt-2">{navLink("privacy")}{navLink("terms")}</div>
-                {user && <Button type="button" aria-disabled={signingOut} onClick={signOut}>{copy.logout}</Button>}
-              </div>
-            </details>
+            <div className="flex min-w-0 flex-wrap items-center justify-start gap-3 sm:justify-end">
+              <details ref={settings} className="relative min-w-0 max-w-full" onBlur={event => {
+                if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+              }} onKeyDown={event => {
+                if (event.key === "Escape" && event.currentTarget.open) {
+                  event.currentTarget.open = false;
+                  event.currentTarget.querySelector("summary")?.focus();
+                }
+              }}>
+                <summary className={`flex min-h-11 cursor-pointer items-center gap-2 rounded-pill px-4 text-label font-medium text-link hover:underline ${focusRing}`}>
+                  {user ? (
+                    <><Avatar compact login={user.login} name={user.name} language={language} /><bdi className="wrap-anywhere">{user.name}</bdi></>
+                  ) : copy.accountSettings}
+                </summary>
+                <div className="absolute start-0 z-10 sm:start-auto sm:end-0 mt-2 grid w-56 max-w-[calc(100vw-2rem)] gap-3 rounded-card border border-line bg-panel p-4">
+                  {user && (
+                    <div className="grid border-b border-line/35 pb-2">
+                      {navLink("dashboard", copy.myDashboard)}
+                      {navLink("profile", copy.myProfile)}
+                    </div>
+                  )}
+                  <Field label={copy.languageLabel}>
+                    <Select value={language} onChange={event => {
+                      const value = event.currentTarget.value;
+                      if (isLanguage(value)) setLanguage(value);
+                    }}>
+                      {Object.entries(languages).map(([code, { label, direction }]) => (
+                        <option key={code} value={code} lang={code} dir={direction}>{label}</option>
+                      ))}
+                    </Select>
+                  </Field>
+                  <Field label={copy.theme}>
+                    <Select value={theme} onChange={event => {
+                      const value = event.currentTarget.value;
+                      if (isTheme(value)) setTheme(value);
+                    }}>
+                      {themes.map(value => <option key={value} value={value}>{copy[value]}</option>)}
+                    </Select>
+                  </Field>
+                  <div className="grid border-t border-line/35 pt-2">{navLink("privacy")}{navLink("terms")}</div>
+                  {user && <Button type="button" aria-disabled={signingOut} onClick={signOut}>{copy.logout}</Button>}
+                </div>
+              </details>
+              {!user && navLink("login")}
+            </div>
           </div>
         </Container>
       </header>
