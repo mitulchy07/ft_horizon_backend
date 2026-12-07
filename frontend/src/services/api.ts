@@ -1,25 +1,47 @@
 import { apiUrl } from "../constants/api";
-import type { Campus, Project, Session, Student } from "../types/api";
+import type { AccountProfile, Campus, Project, Session, Student } from "../types/api";
 
 export const loginUrl = apiUrl("/auth/42").href;
 export const sessionUrl = apiUrl("/auth/me").href;
 
-async function request<T>(path: string, signal?: AbortSignal, method = "GET", session = false) {
+async function request<T>(path: string, signal?: AbortSignal, method = "GET", session = false, body?: unknown) {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (body !== undefined) headers["Content-Type"] = "application/json";
   const response = await fetch(apiUrl(path), {
     method,
     signal,
     credentials: session ? "include" : "omit",
     cache: session ? "no-store" : "default",
-    headers: { Accept: "application/json" },
+    headers,
+    body: body === undefined ? undefined : JSON.stringify(body)
   });
-  if (session && response.status === 401 && method === "GET") return null;
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  if (session && path === "/auth/me" && response.status === 401) return null as T;
+  if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status });
+  if (response.status === 204) return undefined as T;
   return await response.json() as T;
 }
 
 export const getSession = (signal: AbortSignal) =>
-  request<Session>("/auth/me", signal, "GET", true);
+  request<Session | null>("/auth/me", signal, "GET", true);
 export const logout = () => request("/auth/logout", undefined, "POST", true);
+export const registerAccount = (input: { username: string; email: string; password: string }) =>
+  request<{ message: string }>("/auth/register", undefined, "POST", true, input);
+export const loginAccount = (input: { email: string; password: string }) =>
+  request<Session>("/auth/login", undefined, "POST", true, input);
+export const getAccountProfile = (signal: AbortSignal) =>
+  request<AccountProfile>("/auth/profile", signal, "GET", true);
+export const updateAccountProfile = (input: { address: string; phone: string }) =>
+  request<{ address: string | null; phone: string | null }>("/auth/profile", undefined, "PATCH", true, input);
+export const resendVerification = (email: string) =>
+  request<{ message: string }>("/auth/verification/resend", undefined, "POST", true, { email });
+export const confirmEmail = (token: string) =>
+  request<{ message: string }>("/auth/verification/confirm", undefined, "POST", true, { token });
+export const requestPasswordReset = (email: string) =>
+  request<{ message: string }>("/auth/password/forgot", undefined, "POST", true, { email });
+export const resetPassword = (token: string, password: string) =>
+  request<{ message: string }>("/auth/password/reset", undefined, "POST", true, { token, password });
+export const deleteAccount = () =>
+  request<void>("/auth/account", undefined, "DELETE", true);
 export const getCampuses = (signal: AbortSignal) =>
   request<{ campuses: Campus[] }>("/campuses", signal);
 export const getStudent = (login: string, signal: AbortSignal) =>

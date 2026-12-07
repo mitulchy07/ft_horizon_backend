@@ -16,8 +16,10 @@ test("production refuses startup without working Redis", async () => {
   const env = {
     ...process.env,
     NODE_ENV: "production",
-    SESSION_SECRET: "test-only-signing-key",
-    FRONTEND_URL: "https://frontend.test"
+    SESSION_SECRET: "test-only-production-signing-key-with-32-bytes",
+    DATABASE_URL: "postgresql://test:test@127.0.0.1:1/test",
+    FRONTEND_URL: "https://frontend.test",
+    TRUST_PROXY: "1"
   };
   await assert.rejects(startProcess(process.execPath, ["dist/server.js"], {
     env: { ...env, REDIS_URL: "" }, timeout: 8000
@@ -37,7 +39,8 @@ test("two API instances share Redis", { skip: !redisUrl && "Set REDIS_TEST_URL t
     NODE_ENV: "production",
     TRUST_PROXY: "1",
     REDIS_URL: redisUrl,
-    SESSION_SECRET: "test-only-signing-key",
+    SESSION_SECRET: "test-only-production-signing-key-with-32-bytes",
+    DATABASE_URL: "postgresql://test:test@127.0.0.1:1/test",
     FRONTEND_URL: "https://frontend.test",
     INTRA42_CLIENT_ID: credential,
     INTRA42_CLIENT_SECRET: "test-only-client-key",
@@ -196,6 +199,7 @@ test("two API instances share Redis", { skip: !redisUrl && "Set REDIS_TEST_URL t
     const session = { cookie: cookie(loggedIn) };
     const avatar = "/api/v1/students/student/avatar?size=micro";
     const key = "horizon:avatar:limit:1";
+    await a.del(key);
     const disabled = await start(false);
     assert.equal((await call(disabled.url, avatar, session)).status, 404);
     assert.equal(avatarFetches, 0);
