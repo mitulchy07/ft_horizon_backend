@@ -13,11 +13,15 @@ import { create42Client } from "./services/intra42";
 import { createOAuthState } from "./services/oauth-state";
 import { redisUnavailable, type Redis } from "./services/redis";
 import { createLegalRouter, type LegalDocuments } from "./routes/legal";
+import type { AccountStore } from "./services/accounts";
+import { createEmailService, createMockEmailTransport, createResendTransport, type EmailTransport } from "./services/email";
 
-export async function createApp({ legalDocuments = {}, now = Date.now, redis }: {
+export async function createApp({ legalDocuments = {}, now = Date.now, redis, accounts, emailTransport: providedEmailTransport }: {
   legalDocuments?: LegalDocuments;
   now?: () => number;
   redis?: Redis;
+  accounts?: AccountStore;
+  emailTransport?: EmailTransport;
 } = {}) {
   const app = express();
   const config = readEnvironment();
@@ -32,8 +36,23 @@ export async function createApp({ legalDocuments = {}, now = Date.now, redis }: 
 
   if (config.trustProxy) app.set("trust proxy", 1);
 
+  app.use(express.json({ limit: "8kb", strict: true }));
   app.use(cors({ origin: config.frontendOrigin, credentials: true }));
-  const authRoutes = createAuthRouter(upstream, createOAuthState(redis, now), Boolean(redis));
+  let emailTransport: EmailTransport;
+  if (providedEmailTransport) {
+    emailTransport = providedEmailTransport;
+  } else if (config.emailProvider === "resend" && config.emailApiKey && config.emailFrom) {
+    emailTransport = createResendTransport(config.emailApiKey, config.emailFrom);
+  } else {
+    if (config.production && config.passwordAuthEnabled) throw new Error("Email provider is not configured");
+    emailTransport = createMockEmailTransport();
+  }
+  const email = createEmailService(emailTransport, config.frontendOrigin);
+  app.set("email transport", emailTransport);
+  const authRoutes = createAuthRouter(upstream, createOAuthState(redis, now), Boolean(redis), accounts, redis, {
+    passwordAuthEnabled: config.passwordAuthEnabled,
+    email
+  });
   const store = redis ? new (await import("connect-redis")).RedisStore({
     client: redis, prefix: "horizon:session:"
   }) : undefined;
@@ -61,19 +80,31 @@ export async function createApp({ legalDocuments = {}, now = Date.now, redis }: 
     app.get("/api/v1/students/:login/avatar", (_req, res, next) => {
       res.set("Cross-Origin-Resource-Policy", "same-site");
       next();
-    }, requireSession, createAvatarHandler(upstream, redis));
+    }, requireSession, async (req, res, next) => {
+      const user = req.session.user;
+      if (!user?.accountId || !accounts) return next();
+      try {
+        const account = await accounts.findById(user.accountId);
+        if (!account || user.authVersion !== account.authVersion) {
+          res.status(401).json({ error: "Authentication required" });
+          return;
+        }
+        next();
+      } catch (error) { next(error); }
+    }, createAvatarHandler(upstream, redis));
   }
   app.use("/api/v1/legal", createLegalRouter(legalDocuments));
   app.use(["/api/v1", "/api"], createDataRouter(upstream));
   app.use("/api", (_req, res) => res.status(404).json({ error: "API endpoint not found" }));
   if (process.env.SERVE_FRONTEND === "1") {
     const frontend = resolve(__dirname, "../frontend/dist");
-    if (!existsSync(resolve(frontend, "index.html"))) {
-      throw new Error("The frontend build is missing");
-    }
+    const entry = resolve(frontend, "index.html");
+    if (!existsSync(entry)) throw new Error("The frontend build is missing");
     app.use(express.static(frontend));
+    app.get(/^(?!\/api(?:\/|$)).*/, (_req, res, next) => {
+      res.sendFile(entry, error => { if (error) next(error); });
+    });
   }
-
   app.use(handleError);
   return app;
 }

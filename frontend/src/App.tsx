@@ -8,6 +8,7 @@ import { Legal } from "./pages/Legal";
 import { readPage } from "./routes";
 import { useAuth } from "./hooks/useAuth";
 import { Button, Notice } from "./components/ui";
+import { AccountActions } from "./features/auth/AccountActions";
 
 export function App() {
   const [language, setLanguage] = useState(readLanguage);
@@ -33,7 +34,10 @@ export function App() {
 
   useLayoutEffect(() => {
     applyLanguage(language);
-    document.title = `${copy[page]} · ${copy.title}`;
+    const title = page === "verify-email" ? copy.verifyEmail
+      : page === "forgot-password" ? copy.forgotPassword
+        : page === "reset-password" ? copy.resetPassword : copy[page];
+    document.title = `${title} · ${copy.title}`;
   }, [copy, language, page]);
 
   return (
@@ -51,7 +55,10 @@ export function App() {
         </div>
       )}
       {entryPage && !destination && !signingOut && session.status !== "loading" && (
-        <Login key={page} copy={copy} registering={page === "register"} />
+        <Login key={page} copy={copy} registering={page === "register"} onAuthenticated={retry} />
+      )}
+      {(page === "verify-email" || page === "forgot-password" || page === "reset-password") && (
+        <AccountActions key={page} page={page} copy={copy} />
       )}
       {privatePage && user && !signingOut && (
         <Account key={page} copy={copy} language={language} profile={page === "profile"} user={user} />

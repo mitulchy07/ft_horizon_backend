@@ -216,6 +216,177 @@ export function setupSwagger(app: Express) {
         }
       },
 
+      "/api/v1/auth/register": {
+        post: {
+          tags: ["Authentication"],
+          summary: "Create a Horizon account",
+          description: "Creates an unverified local account and sends an email ownership link. Passwords are Argon2id hashes. Username is an app handle and never verifies or links a 42 identity. Authentication remains disabled in production until configured.",
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: {
+              type: "object", required: ["username", "email", "password"],
+              properties: {
+                username: { type: "string", minLength: 1, maxLength: 50 },
+                email: { type: "string", format: "email", maxLength: 254 },
+                password: { type: "string", minLength: 12, maxLength: 128 }
+              }
+            } } }
+          },
+          responses: {
+            202: { description: "Request received without disclosing whether the account could be created" },
+            400: { description: "Invalid registration details" },
+            403: { description: "Origin is not allowed" },
+            429: { description: "Too many attempts" },
+            503: { description: "Account storage unavailable" }
+          }
+        }
+      },
+
+      "/api/v1/auth/login": {
+        post: {
+          tags: ["Authentication"],
+          summary: "Sign in to a Horizon account",
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: {
+              type: "object", required: ["email", "password"],
+              properties: {
+                email: { type: "string", format: "email", maxLength: 254 },
+                password: { type: "string", maxLength: 128 }
+              }
+            } } }
+          },
+          responses: {
+            200: { description: "Authenticated session started" },
+            400: { description: "Invalid login details" },
+            401: { description: "Email or password is incorrect, or the email is not verified" },
+            403: { description: "Origin is not allowed" },
+            429: { description: "Too many attempts" },
+            503: { description: "Account storage unavailable" }
+          }
+        }
+      },
+
+      "/api/v1/auth/verification/resend": {
+        post: {
+          tags: ["Authentication"],
+          summary: "Resend email verification instructions",
+          description: "Always returns a generic response. Rate limited through Redis. The email link must be explicitly confirmed by a POST; link scanners do not consume it.",
+          requestBody: { required: true, content: { "application/json": { schema: {
+            type: "object", required: ["email"], properties: { email: { type: "string", format: "email" } }
+          } } } },
+          responses: {
+            202: { description: "Generic response, independent of account existence" },
+            403: { description: "Origin is not allowed" },
+            429: { description: "Too many requests" },
+            503: { description: "Feature disabled or shared storage unavailable" }
+          }
+        }
+      },
+
+      "/api/v1/auth/verification/confirm": {
+        post: {
+          tags: ["Authentication"],
+          summary: "Confirm email ownership",
+          description: "Consumes a single-use, expiring token. This endpoint is POST-only so automated GET link scanners cannot consume it.",
+          requestBody: { required: true, content: { "application/json": { schema: {
+            type: "object", required: ["token"], properties: { token: { type: "string", minLength: 64, maxLength: 64 } }
+          } } } },
+          responses: {
+            200: { description: "Email verified" },
+            400: { description: "Token invalid, expired, or already used" },
+            403: { description: "Origin is not allowed" },
+            503: { description: "Feature disabled" }
+          }
+        }
+      },
+
+      "/api/v1/auth/password/forgot": {
+        post: {
+          tags: ["Authentication"],
+          summary: "Request password recovery",
+          description: "Always returns a generic response. Recovery tokens are single-use, expiring, and replaced when a new request is issued. Rate limited through Redis.",
+          requestBody: { required: true, content: { "application/json": { schema: {
+            type: "object", required: ["email"], properties: { email: { type: "string", format: "email" } }
+          } } } },
+          responses: {
+            202: { description: "Generic response, independent of account existence" },
+            403: { description: "Origin is not allowed" },
+            429: { description: "Too many requests" },
+            503: { description: "Feature disabled or shared storage unavailable" }
+          }
+        }
+      },
+
+      "/api/v1/auth/password/reset": {
+        post: {
+          tags: ["Authentication"],
+          summary: "Set a new password",
+          description: "Consumes a single-use, expiring token and invalidates all existing account sessions.",
+          requestBody: { required: true, content: { "application/json": { schema: {
+            type: "object", required: ["token", "password"], properties: {
+              token: { type: "string", minLength: 64, maxLength: 64 },
+              password: { type: "string", minLength: 12, maxLength: 128 }
+            }
+          } } } },
+          responses: {
+            200: { description: "Password changed; previous sessions are invalid" },
+            400: { description: "Invalid password or token" },
+            403: { description: "Origin is not allowed" },
+            429: { description: "Too many requests" },
+            503: { description: "Feature disabled or shared storage unavailable" }
+          }
+        }
+      },
+
+      "/api/v1/auth/profile": {
+        get: {
+          tags: ["Authentication"],
+          summary: "Get your account contact details",
+          responses: {
+            200: { description: "Contact details retrieved" },
+            401: { description: "Horizon session required" },
+            503: { description: "Account storage unavailable" }
+          }
+        },
+        patch: {
+          tags: ["Authentication"],
+          summary: "Update your address and phone number",
+          description: "Only address and phone are editable through this endpoint.",
+          requestBody: {
+            required: true,
+            content: { "application/json": { schema: {
+              type: "object", required: ["address", "phone"],
+              properties: {
+                address: { type: "string", maxLength: 300 },
+                phone: { type: "string", maxLength: 40 }
+              }
+            } } }
+          },
+          responses: {
+            200: { description: "Contact details updated" },
+            400: { description: "Invalid profile details" },
+            401: { description: "Horizon session required" },
+            403: { description: "Origin is not allowed" },
+            503: { description: "Account storage unavailable" }
+          }
+        }
+      },
+
+      "/api/v1/auth/account": {
+        delete: {
+          tags: ["Authentication"],
+          summary: "Delete your Horizon account",
+          description: "Requires an authenticated session created within the previous five minutes. Deletes the account record and its outstanding tokens; session is destroyed.",
+          responses: {
+            204: { description: "Account deleted" },
+            401: { description: "Sign in again before deleting the account" },
+            403: { description: "Origin is not allowed" },
+            503: { description: "Account storage unavailable" }
+          }
+        }
+      },
+
       "/api/v1/auth/42/callback": {
         get: {
           tags: ["Authentication"],
@@ -254,7 +425,7 @@ export function setupSwagger(app: Express) {
           tags: ["Authentication"],
           summary: "Get authenticated user",
           description:
-            "Returns the currently logged-in 42 student. " +
+            "Returns the current session. Local accounts are never linked to 42 by matching names or email. 42 Student/Staff classification is stored only from fields returned by the authenticated 42 profile; no administrator role is assigned. " +
             "Requires an active browser session.",
           responses: {
             200: {
@@ -264,7 +435,9 @@ export function setupSwagger(app: Express) {
                   example: {
                     id: 12345,
                     login: "student42",
-                    name: "Example Student"
+                    name: "Example Student",
+                    identityProvider: "42",
+                    verified42Role: "student"
                   }
                 }
               }
